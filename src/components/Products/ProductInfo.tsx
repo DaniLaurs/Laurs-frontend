@@ -17,6 +17,7 @@ export function ProductInfo({ product }: ProductInfoProps) {
 
 
      const [quantity, setQuantity] = useState(1);
+     const [addedToCart, setAddedToCart] = useState(false);
 
      const [selectedVariant, setSelectedVariant] =
   useState<ProductVariant | null>(null);
@@ -26,38 +27,43 @@ export function ProductInfo({ product }: ProductInfoProps) {
 
      function handleAddToCart() {
 
-if ((product.variants?.length ?? 0) > 0 && !selectedVariant) {
-    alert("Selecione uma variação");
+      if ((product.variants?.length ?? 0) > 0 && !selectedVariant) {
+          alert("Selecione uma variação");
 
-    return;
-  }
+          return;
+        }
 
 
 
-const item = {
-  id: product.id,
-  storeId: product.storeId,
-  name: product.name,
-  price: product.price,
-  image: product.images[0]?.imageUrl || "",
-  quantity,
+    const item = {
+      id: product.id,
+      storeId: product.storeId,
+      name: product.name,
+      price: product.price,
+      image: product.images[0]?.imageUrl || "",
+      quantity,
 
-  variant: selectedVariant
-    ? {
-        id: selectedVariant.id,
-        color: selectedVariant.color,
-        size: selectedVariant.size,
-        stock: selectedVariant.stock
-      }
-    : undefined
-};
+      variant: selectedVariant
+        ? {
+            id: selectedVariant.id,
+            color: selectedVariant.color,
+            size: selectedVariant.size,
+            stock: selectedVariant.stock
+          }
+        : undefined
+    };
 
-console.log("ITEM ENVIADO:", item);
-console.log("VARIANTAS NO PRODUCT INFO:", product.variants);
+    console.log("ITEM ENVIADO:", item);
+    console.log("VARIANTAS NO PRODUCT INFO:", product.variants);
 
-addToCart(item);
+    addToCart(item);
+    setAddedToCart(true);
 
-     }
+      setTimeout(() => {
+        setAddedToCart(false);
+      }, 2000);
+
+        }
 
   return (
     <div>
@@ -138,22 +144,29 @@ addToCart(item);
         </p>
 
       <div className="flex items-center gap-4">
-
-        <button
-          onClick={() =>
-            setQuantity((q) => Math.max(1, q - 1))
+      <button
+        onClick={handleAddToCart}
+        disabled={addedToCart}
+        className={`
+          mt-8
+          w-full
+          text-white
+          py-4
+          rounded-2xl
+          font-semibold
+          transition-all
+          duration-300
+          ${
+            addedToCart
+              ? "bg-green-500 cursor-default"
+              : "bg-gradient-to-r from-primary to-primaryHover hover:scale-105 hover:shadow-primary active:scale-95"
           }
-          className="
-            bg-secondary
-            hover:bg-secondaryHover
-            text-primary
-            transition-all
-            rounded-xl
-            font-bold
-          "
-        >
-          -
-        </button>
+        `}
+      >
+        {addedToCart
+          ? "✓ Adicionado ao carrinho"
+          : "Adicionar ao carrinho"}
+      </button>
 
 
         <span className="text-xl font-bold">

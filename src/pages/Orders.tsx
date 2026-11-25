@@ -22,18 +22,35 @@ interface OrderItem {
   } | null;
 }
 
+interface ReturnRequest {
+  id: string;
+  reason: string;
+  description: string;
+  status: string;
+  sellerResponse?: string | null;
+  createdAt: string;
+}
+
 interface Order {
   id: string;
   total: number;
   status?: string;
   createdAt: string;
 
+  cancellationReason?: string | null;
+  sellerResponse?: string | null;
+
   store: {
     id: string;
     name: string;
+    slug: string;
   };
 
   items: OrderItem[];
+
+   returnRequests?: ReturnRequest[];
+
+ 
 }
 
 function Orders() {
@@ -43,6 +60,55 @@ function Orders() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [cancellationReason, setCancellationReason] = useState("");
 const [requestingCancellationId, setRequestingCancellationId] = useState<string | null>(null);
+const [isSeller, setIsSeller] = useState(false);
+const [cancellationResponses, setCancellationResponses] = useState<
+  Record<string, string>
+>({});
+
+const [decidingCancellationId, setDecidingCancellationId] =
+  useState<string | null>(null);
+
+
+
+  const handleCancellationDecision = async (
+  orderId: string,
+  decision: "APPROVE" | "REJECT"
+) => {
+  const sellerResponse = cancellationResponses[orderId] || "";
+
+  if (decision === "REJECT" && !sellerResponse.trim()) {
+    alert("Informe o motivo da rejeição.");
+    return;
+  }
+
+  try {
+    setDecidingCancellationId(orderId);
+
+    await api.put(
+      `/orders/${orderId}/decide-cancellation`,
+      {
+        decision,
+        sellerResponse,
+      }
+    );
+
+    alert(
+      decision === "APPROVE"
+        ? "Cancelamento aprovado!"
+        : "Cancelamento rejeitado!"
+    );
+
+    const response = await api.get("/orders/seller-dashboard");
+
+    setOrders(response.data.recentOrders);
+
+  } catch (error) {
+    console.error("Erro ao decidir cancelamento:", error);
+    alert("Não foi possível atualizar a solicitação.");
+  } finally {
+    setDecidingCancellationId(null);
+  }
+};
 
 useEffect(() => {
   const loadOrders = async () => {
@@ -54,8 +120,10 @@ useEffect(() => {
         response = await api.get("/orders/seller-dashboard");
 
         const data = response.data;
+        setIsSeller(true);
 
         console.log("PEDIDOS DO VENDEDOR:", data.recentOrders);
+        
 
         setOrders(data.recentOrders);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,6 +134,16 @@ useEffect(() => {
 
           console.log("PEDIDOS DO COMPRADOR:", response.data);
 
+                console.log(
+        "DEVOLUÇÕES RECEBIDAS:",
+        response.data.map((order: Order) => ({
+          pedido: order.id,
+          devolucoes: order.returnRequests,
+        }))
+      );
+
+
+          setIsSeller(false);
           setOrders(response.data);
         } else {
           throw error;
@@ -124,7 +202,7 @@ async function handleCancelOrder(orderId: string) {
         order.id === orderId
           ? {
               ...order,
-              status: updatedOrder.status,
+              status: updatedOrder.order.status,
             }
           : order
       )
@@ -188,10 +266,32 @@ async function handleRequestCancellation(orderId: string) {
       case "CANCELLED":
         return "Cancelado";
 
+        case "CANCELLATION_REQUESTED":
+         return "Cancelamento Solicitado";
+
       default:
         return "Pendente";
     }
   }
+
+function getReturnStatusLabel(status: string) {
+  switch (status) {
+    case "PENDING":
+      return "Pendente";
+
+    case "RETURN_APPROVED":
+      return "Devolução aprovada";
+
+    case "RETURN_REJECTED":
+      return "Devolução rejeitada";
+
+    case "RETURN_COMPLETED":
+      return "Devolução concluída";
+
+    default:
+      return status;
+  }
+}
 
   function getStatusClass(status?: string) {
     switch (status) {
@@ -210,10 +310,33 @@ async function handleRequestCancellation(orderId: string) {
       case "CANCELLED":
         return "bg-danger/10 text-danger";
 
+        case "CANCELLATION_REQUESTED":
+         return "Cancelamento Solicitado";
+
+
       default:
         return "bg-warning/10 text-warning";
     }
   }
+
+ function getReturnStatusClass(status: string) {
+  switch (status) {
+    case "PENDING":
+      return "bg-warning/10 text-warning";
+
+    case "RETURN_APPROVED":
+      return "bg-success/10 text-success";
+
+    case "RETURN_REJECTED":
+      return "bg-danger/10 text-danger";
+
+    case "RETURN_COMPLETED":
+      return "bg-primary/10 text-primary";
+
+    default:
+      return "bg-gray-100 text-gray-600";
+  }
+}
 
   function getStatusStep(status?: string) {
   switch (status) {
@@ -445,26 +568,26 @@ async function handleRequestCancellation(orderId: string) {
                       {getStatusLabel(order.status)}
                     </span>
 
-                    <button
-  type="button"
-  onClick={() => {
-    console.log("CLIQUE NO BOTÃO:", order.id);
-    window.location.href = `/dashboard/orders/${order.id}`;
-  }}
-    style={{
-  background: "#7C3AED",
-  color: "white",
-  padding: "8px 14px",
-  marginTop: "12px",
-  borderRadius: "8px",
-  fontSize: "13px",
-  fontWeight: "600",
-  cursor: "pointer",
-}}
-  
->
-  Ver detalhes
-</button>
+                  <button
+                  type="button"
+                  onClick={() => {
+                    console.log("CLIQUE NO BOTÃO:", order.id);
+                    window.location.href = `/dashboard/orders/${order.id}`;
+                        }}
+                  style={{
+                background: "#7C3AED",
+                color: "white",
+                padding: "8px 14px",
+                marginTop: "12px",
+                borderRadius: "8px",
+                fontSize: "13px",
+                fontWeight: "600",
+                cursor: "pointer",
+              }}
+                
+              >
+                Ver detalhes
+              </button>
                                 
                   </div>
                 </div>
@@ -613,7 +736,7 @@ async function handleRequestCancellation(orderId: string) {
                   </div>
 
                   {/* AÇÃO */}
-                  {order.status === "PENDING" && (
+                  {!isSeller && order.status === "PENDING" && (
                     <div className="mt-6 flex justify-end">
                       <button
                         onClick={() =>
@@ -646,6 +769,100 @@ async function handleRequestCancellation(orderId: string) {
                  
                   )}
 
+                                        {/* ACOMPANHAMENTO DA DEVOLUÇÃO */}
+                      {!isSeller && order.returnRequests?.map((returnRequest) => (
+                        <div
+                          key={returnRequest.id}
+                          className="mt-6 rounded-2xl border border-purple-200 bg-purple-50 p-5 space-y-3"
+                        >
+                          <h3 className="font-semibold text-purple-800">
+                            Acompanhamento da devolução
+                          </h3>
+
+                          <p className="text-sm text-text">
+                            <strong>Motivo:</strong> {returnRequest.reason}
+                          </p>
+
+                          <p className="text-sm text-text">
+                            <strong>Descrição:</strong> {returnRequest.description}
+                          </p>
+
+                          <div>
+                        <strong className="text-sm text-text">Status:</strong>
+
+                        <span
+                          className={`inline-block ml-2 px-3 py-1 rounded-full text-xs font-semibold ${getReturnStatusClass(
+                            returnRequest.status
+                          )}`}
+                        >
+                          {getReturnStatusLabel(returnRequest.status)}
+                        </span>
+                      </div>
+
+                          {returnRequest.sellerResponse && (
+                            <div className="rounded-xl bg-white border border-purple-200 p-3">
+                              <p className="text-sm font-semibold text-purple-700">
+                                Resposta do vendedor:
+                              </p>
+
+                              <p className="text-sm text-text mt-1">
+                                {returnRequest.sellerResponse}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+
+                                    {/* SOLICITAR DEVOLUÇÃO */}
+                   {!isSeller && (order.status === "SHIPPED" || order.status === "COMPLETED") && (
+                    <div className="mt-6 flex justify-end">
+                      <button
+                        type="button"
+               onClick={() => {
+                      if (!order.id) return;
+
+                      window.location.href = `/dashboard/orders/${order.id}/return`;
+                    }}
+                        className="
+                          px-4
+                          py-2
+                          rounded-xl
+                          border
+                          border-primary
+                          text-primary
+                          hover:bg-primary/10
+                          transition
+                        "
+                      >
+                        Solicitar devolução
+                      </button>
+                    </div>
+                  )}
+
+
+                                    {/* COMPRAR NOVAMENTE */}
+                  {!isSeller && order.status === "CANCELLED" && (
+                    <div className="mt-6 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          window.location.href = `/store/${order.store.slug}`;
+                        }}
+                        className="
+                          px-4
+                          py-2
+                          rounded-xl
+                          bg-primary
+                          text-white
+                          hover:bg-primary/90
+                          transition
+                        "
+                      >
+                        Comprar novamente
+                      </button>
+                    </div>
+                  )}
+
                   {/* SOLICITAR CANCELAMENTO */}
                   {order.status === "PROCESSING" && (
                     <div className="mt-6 space-y-3">
@@ -676,6 +893,76 @@ async function handleRequestCancellation(orderId: string) {
                       </div>
                     </div>
                   )}
+
+
+                {/* DECISÃO DO CANCELAMENTO PELO VENDEDOR */}
+                {isSeller && order.status === "CANCELLATION_REQUESTED" && (
+                  <div className="mt-6 rounded-2xl border border-warning/30 bg-warning/5 p-5 space-y-4">
+                    <h3 className="font-semibold text-text">
+                      Solicitação de cancelamento
+                    </h3>
+
+                    <p className="text-sm text-textLight">
+                      Motivo informado pelo comprador:
+                    </p>
+
+                    <p className="text-sm text-text">
+                      {order.cancellationReason || "Motivo não informado"}
+                    </p>
+
+                {!isSeller && order.sellerResponse && (
+                    <div className="mt-3 rounded-lg bg-purple-50 p-3">
+                      <p className="text-sm font-semibold text-purple-700">
+                        Resposta do vendedor:
+                      </p>
+
+                      <p className="text-sm text-text">
+                        {order.sellerResponse}
+                      </p>
+                    </div>
+                  )}
+
+                    <textarea
+                      value={cancellationResponses[order.id] || ""}
+                      onChange={(e) =>
+                        setCancellationResponses((prev) => ({
+                          ...prev,
+                          [order.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Se rejeitar, informe o motivo..."
+                      rows={3}
+                      className="w-full rounded-xl border border-border bg-surface p-3 text-sm text-text"
+                    />
+
+                    <div className="flex flex-wrap justify-end gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCancellationDecision(order.id, "REJECT")
+                        }
+                        disabled={decidingCancellationId === order.id}
+                        className="rounded-xl border border-danger px-4 py-2 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+                      >
+                        Rejeitar cancelamento
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCancellationDecision(order.id, "APPROVE")
+                        }
+                        disabled={decidingCancellationId === order.id}
+                        className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-50"
+                      >
+                        {decidingCancellationId === order.id
+                          ? "Processando..."
+                          : "Aceitar cancelamento"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
 
                 </div>
 

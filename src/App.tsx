@@ -6,7 +6,9 @@ import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import Products from "./pages/Products";
 import Orders from "./pages/Orders";
+import ReturnRequest from "./pages/ReturnRequest";
 import Settings from "./pages/Settings";
+
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import Admin from "./pages/Admin";
@@ -22,6 +24,7 @@ import Cart from "./pages/Cart";
 import DashboardLayout from "../src/components/Layout/DashboardLayout";
 import  Search  from "./pages/Search";
 import OrderDetails from "./pages/OrderDetails";
+import SellerReturns from "./pages/SellerReturns";
 
 
 function App() {
@@ -59,6 +62,16 @@ function App() {
             path="orders/:id"
             element={<OrderDetails />}
           />
+
+          <Route
+          path="orders/:id/return"
+          element={<ReturnRequest />}
+        />
+
+        <Route
+          path="returns"
+          element={<SellerReturns />}
+        />
 
         <Route
           path="settings"

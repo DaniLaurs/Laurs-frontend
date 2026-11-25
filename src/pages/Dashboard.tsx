@@ -65,6 +65,10 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
 
 useEffect(() => {
+    if (!user) {
+  return;
+}
+
   const fetchDashboard = async () => {
     try {
       const response = await api.get("/orders/seller-dashboard");
@@ -88,8 +92,7 @@ useEffect(() => {
   };
 
   fetchDashboard();
-}, []);
-
+}, [user]);
 
   function getStatusLabel(status: string) {
     switch (status) {

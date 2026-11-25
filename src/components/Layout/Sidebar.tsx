@@ -1,6 +1,9 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { Link, useLocation } from "react-router-dom";
 import logoPequena from "../../assets/logo/logo-laurspeq.png";
-
+import { useAuth } from "../../context/AuthContext";
+import api from "../../services/api";
+import { useEffect, useState } from "react";
 import {
   Home,
   LayoutDashboard,
@@ -11,6 +14,8 @@ import {
   ShieldCheck,
   Menu,
   X,
+  RotateCcw,
+
 } from "lucide-react";
 
 
@@ -27,6 +32,26 @@ function Sidebar({
 }: SidebarProps) {
 
   const location = useLocation();
+
+  const { user } = useAuth();
+  const [hasStore, setHasStore] = useState(false);
+
+ useEffect(() => {
+  if (!user) {
+    return;
+  }
+
+  async function checkStore() {
+    try {
+      await api.get("/stores/me");
+      setHasStore(true);
+    } catch (error) {
+      setHasStore(false);
+    }
+  }
+
+  checkStore();
+}, [user]);
 
 
   const menuItems = [
@@ -55,6 +80,11 @@ function Sidebar({
       path: "/dashboard/orders",
       icon: ShoppingCart,
     },
+    {
+      name: "Devoluções",
+      path: "/dashboard/returns",
+      icon: RotateCcw,
+      },
     {
       name: "Configurações",
       path: "/dashboard/settings",
@@ -115,8 +145,9 @@ function Sidebar({
 
       <nav className="flex flex-col gap-2">
 
-        {menuItems.map((item) => {
-
+        {menuItems
+          .filter((item) => item.name !== "Devoluções" || hasStore)
+          .map((item) => {
           const Icon = item.icon;
 
           return (

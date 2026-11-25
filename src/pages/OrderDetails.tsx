@@ -40,6 +40,7 @@ interface Order {
   id: string;
   total: number;
   status: string;
+  sellerResponse?: string | null;
   createdAt: string;
   user: {
     id: string;
@@ -47,6 +48,15 @@ interface Order {
     email: string;
   };
   items: OrderItem[];
+
+  returnRequests: {
+  id: string;
+  status: string;
+  reason: string;
+  description: string;
+  sellerResponse: string | null;
+  createdAt: string;
+}[];
 }
 
 function getStatusLabel(status: string) {
@@ -65,6 +75,16 @@ function getStatusLabel(status: string) {
 
     case "CANCELLED":
       return "Cancelado";
+
+    case "CANCELLATION_REQUESTED":
+         return "Cancelamento Solicitado";
+
+     case "RETURN_APPROVED":
+         return "Devolução aprovada";
+
+    case "RETURN_REJECTED":
+          return "Devolução rejeitada";
+
 
     default:
       return status;
@@ -101,6 +121,8 @@ console.log("ID DO PEDIDO:", id);
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cancellationReason, setCancellationReason] = useState("");
+const [requestingCancellation, setRequestingCancellation] = useState(false);
 
   
 
@@ -157,6 +179,16 @@ const getNextStatus = (status: string) => {
 const cancelOrder = async () => {
   if (!order) return;
 
+  if (order.status === "PROCESSING") {
+    alert("Para pedidos em preparação, utilize a solicitação de cancelamento.");
+    return;
+  }
+
+  if (order.status !== "PENDING") {
+    alert("Este pedido não pode mais ser cancelado.");
+    return;
+  }
+
   const confirmed = window.confirm(
     "Tem certeza que deseja cancelar este pedido?"
   );
@@ -164,36 +196,75 @@ const cancelOrder = async () => {
   if (!confirmed) return;
 
   try {
-   const response = await api.put(
-  `/orders/${order.id}/cancel`
-);
+    const response = await api.put(
+      `/orders/${order.id}/cancel`
+    );
 
     const data = response.data;
-
-    console.log("STATUS DO PEDIDO:", data.status);
-console.log("PRÓXIMO STATUS:", getNextStatus(data.status));
 
     setOrder((currentOrder) =>
       currentOrder
         ? {
             ...currentOrder,
-            status: data.status,
+            status: data.order.status,
           }
         : currentOrder
     );
+
+    alert("Pedido cancelado com sucesso!");
   } catch (error) {
     console.log("ERRO AO CANCELAR PEDIDO:", error);
 
     alert(
       axios.isAxiosError(error)
         ? error.response?.data?.error || "Erro ao cancelar pedido"
-        : error instanceof Error
-          ? error.message
-          : "Erro ao cancelar pedido"
+        : "Erro ao cancelar pedido"
     );
   }
 };
 
+const requestCancellation = async () => {
+  if (!order) return;
+
+  if (!cancellationReason.trim()) {
+    alert("Informe o motivo do cancelamento.");
+    return;
+  }
+
+  try {
+    setRequestingCancellation(true);
+
+    await api.put(
+      `/orders/${order.id}/request-cancellation`,
+      {
+        cancellationReason: cancellationReason.trim(),
+      }
+    );
+
+    setOrder((currentOrder) =>
+      currentOrder
+        ? {
+            ...currentOrder,
+            status: "CANCELLATION_REQUESTED",
+          }
+        : currentOrder
+    );
+
+    setCancellationReason("");
+
+    alert("Solicitação de cancelamento enviada com sucesso!");
+  } catch (error) {
+    console.error("ERRO AO SOLICITAR CANCELAMENTO:", error);
+
+    alert(
+      axios.isAxiosError(error)
+        ? error.response?.data?.error || "Erro ao solicitar cancelamento"
+        : "Erro ao solicitar cancelamento"
+    );
+  } finally {
+    setRequestingCancellation(false);
+  }
+};
 
 
 useEffect(() => {
@@ -277,15 +348,53 @@ useEffect(() => {
             </p>
           </div>
 
-                    
-                <div className="flex flex-col items-end gap-3">
-                <span
-                    className={`px-4 py-2 rounded-full text-sm font-medium ${getStatusClass(
-                    order.status
-                    )}`}
+                  
+              <div className="flex flex-col items-end gap-3">
+              <span
+                  className={`px-4 py-2 rounded-full text-sm font-medium ${getStatusClass(
+                  order.status
+                  )}`}
+              >
+                  {getStatusLabel(order.status)}
+              </span>
+
+                    {order.sellerResponse && (
+                <div className="w-full mt-3 p-4 rounded-xl border border-purple-200 bg-purple-50">
+                  <p className="text-sm font-semibold text-purple-700">
+                    Resposta do vendedor sobre o cancelamento:
+                  </p>
+
+                  <p className="text-sm text-text mt-1">
+                    {order.sellerResponse}
+                  </p>
+                </div>
+              )}
+
+              {order.returnRequests?.map((request) => (
+                <div
+                  key={request.id}
+                  className="w-full mt-3 p-4 rounded-xl border border-border bg-secondary"
                 >
-                    {getStatusLabel(order.status)}
-                </span>
+                  <p className="font-semibold text-text">
+                    {getStatusLabel(request.status)}
+                  </p>
+
+                  <p className="text-sm text-text mt-2">
+                    <strong>Motivo:</strong> {request.reason}
+                  </p>
+
+                  <p className="text-sm text-textLight mt-1">
+                    {request.description}
+                  </p>
+
+                  {request.sellerResponse && (
+                    <p className="text-sm text-text mt-3">
+                      <strong>Resposta do vendedor:</strong>{" "}
+                      {request.sellerResponse}
+                    </p>
+                  )}
+                </div>
+              ))}
 
                 {getNextStatus(order.status) && (
                     <button
@@ -309,15 +418,40 @@ useEffect(() => {
                 )}
 
                                 
-                {(order.status === "PENDING" ||
-                  order.status === "PROCESSING") && (
-                  <button
-                    onClick={cancelOrder}
-                    className="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-medium text-sm hover:bg-red-100 transition-all"
-                  >
-                    Cancelar pedido
-                  </button>
+                          
+              {order.status === "PENDING" && (
+                <button
+                  onClick={cancelOrder}
+                  className="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-medium text-sm hover:bg-red-100 transition-all"
+                >
+                  Cancelar pedido
+                </button>
+              )}
+
+                            
+                {order.status === "PROCESSING" && (
+                  <div className="space-y-3">
+                    <textarea
+                      value={cancellationReason}
+                      onChange={(e) => setCancellationReason(e.target.value)}
+                      placeholder="Informe o motivo do cancelamento..."
+                      rows={3}
+                      className="w-full rounded-xl border border-border bg-surface p-3 text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+
+                    <button
+                      onClick={requestCancellation}
+                      disabled={requestingCancellation}
+                      className="px-4 py-2 rounded-xl bg-red-50 text-red-600 font-medium text-sm hover:bg-red-100 transition-all disabled:opacity-50"
+                    >
+                      {requestingCancellation
+                        ? "Enviando..."
+                        : "Solicitar cancelamento"}
+                    </button>
+                  </div>
                 )}
+
+
 
 
                 </div>
