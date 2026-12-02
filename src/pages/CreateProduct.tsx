@@ -28,6 +28,7 @@ function CreateProduct() {
   const [stock, setStock] = useState("0");
   const [category, setCategory] = useState("");
   const [subcategory, setSubcategory] = useState("");
+  const [audience, setAudience] = useState("");
   const [images, setImages] = useState<File[]>([]);
 
 
@@ -175,6 +176,7 @@ const handleCreateProduct = async () => {
     formData.append("stock", stock);
     formData.append("category", category);
     formData.append("subcategory", subcategory);
+    formData.append("audience", audience);
 
     formData.append(
       "variants",
@@ -295,7 +297,16 @@ const handleCreateProduct = async () => {
                 ))}
             </Select>
             )}
-
+         <Select
+          label="Público"
+          value={audience}
+          onChange={(e) => setAudience(e.target.value)}
+        >
+          <option value="">Sem público definido</option>
+          <option value="Feminino">Feminino</option>
+          <option value="Masculino">Masculino</option>
+          <option value="Infantil">Infantil</option>
+        </Select>
 
           {/* IMAGENS */}
           <div>

@@ -87,6 +87,17 @@ useEffect(() => {
 const storeUrl =
   typeof window !== "undefined" ? window.location.href : "";
 
+  const handleConnectMercadoPago = async () => {
+  try {
+    const response = await api.get("/payments/connect");
+
+    window.location.href = response.data.url;
+  } catch (error) {
+    console.error("Erro ao conectar Mercado Pago:", error);
+    alert("Não foi possível iniciar a conexão com o Mercado Pago.");
+  }
+};
+
 
   const handleCopyLink = async () => {
     try {
@@ -345,7 +356,27 @@ const storeUrl =
           >
             Editar Loja
           </Link>
+
+          
         )}
+
+              {isDashboard && (
+        <button
+          onClick={handleConnectMercadoPago}
+          className="
+            px-6
+            py-3
+            rounded-xl
+            bg-[#009EE3]
+            text-white
+            font-semibold
+            hover:bg-[#0089C7]
+            transition
+          "
+        >
+          Conectar Mercado Pago
+        </button>
+      )}
 
           </div>
 

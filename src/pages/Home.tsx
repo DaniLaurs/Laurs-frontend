@@ -3,6 +3,7 @@ import Hero from "../components/Home/Hero";
 import DashboardPreview from "../components/Home/DashboardPreview";
 import Benefits from "../components/Home/Benefits";
 import Footer from "../components/Layout/Footer";
+import FeaturedProducts from "../components/Home/FeaturedProducts";
 
 
 
@@ -41,6 +42,7 @@ function Home() {
       
       <Navbar />
       <Hero />
+      <FeaturedProducts />
       <DashboardPreview /> 
       <Benefits />
       <Footer />

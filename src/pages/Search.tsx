@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import ProductCard from "../components/Products/ProductCard";
 import PageHeader from "../components/ui/PageHeader";
 import api from "../services/api";
+import { SearchIcon } from "lucide-react";
 
 interface ProductImage {
   id: string;
@@ -17,7 +18,8 @@ interface Product {
   name: string;
   price: number;
   category?: string;
-  images: ProductImage[];
+  audience?: string | null;
+ images: ProductImage[];
 }
 
 export default function Search() {
@@ -33,6 +35,20 @@ export default function Search() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedAudience, setSelectedAudience] = useState("Todos");
+  const [localSearch, setLocalSearch] = useState("");
+ 
+  const filteredProducts = products.filter((product) => {
+  const matchesAudience =
+    selectedAudience === "Todos" ||
+    product.audience?.toLowerCase() === selectedAudience.toLowerCase();
+
+  const matchesSearch =
+    product.name.toLowerCase().includes(localSearch.toLowerCase()) ||
+    product.category?.toLowerCase().includes(localSearch.toLowerCase());
+
+  return matchesAudience && matchesSearch;
+});
 
   useEffect(() => {
 
@@ -88,7 +104,7 @@ export default function Search() {
   return (
     <div className="min-h-screen bg-background">
 
-      <div className="max-w-7xl mx-auto px-6 py-10"></div>
+      <div className="max-w-7xl mx-auto px-6 py-10">
 
       <PageHeader
         title="Pesquisa"
@@ -107,10 +123,40 @@ export default function Search() {
       </p>
 
       <p className="mt-2 text-sm text-textLight">
-        {products.length} produto(s) encontrado(s)
+        {filteredProducts.length} produto(s) encontrado(s)
       </p>
 
-      {products.length === 0 ? (
+          <div className="mt-5 mb-4 w-full max-w-2xl">
+      <div className="flex items-center gap-3 bg-surface border border-border px-4 py-3 rounded-2xl shadow-sm">
+        <SearchIcon size={20} className="text-primary" />
+
+        <input
+          type="text"
+          placeholder="Buscar nos resultados..."
+          value={localSearch}
+          onChange={(e) => setLocalSearch(e.target.value)}
+          className="w-full bg-transparent outline-none text-text placeholder:text-textLight"
+        />
+      </div>
+    </div>
+
+          <div className="flex flex-wrap gap-3 mt-3 mb-6">
+      {["Todos", "Feminino", "Masculino", "Infantil"].map((audience) => (
+        <button
+          key={audience}
+          onClick={() => setSelectedAudience(audience)}
+          className={`px-5 py-2 rounded-full font-medium transition-all ${
+            selectedAudience === audience
+              ? "bg-primary text-white"
+              : "bg-secondary text-text hover:bg-primary hover:text-white"
+          }`}
+        >
+          {audience}
+        </button>
+      ))}
+    </div>
+
+      {filteredProducts.length === 0 ? (
 
         <div className="mt-12 rounded-3xl border border-border bg-surface p-10 text-center">
 
@@ -138,7 +184,7 @@ export default function Search() {
           "
         >
 
-          {products.map((product) => (
+          {filteredProducts.map((product) => (
             <ProductCard
               key={product.id}
               id={product.id}
@@ -153,6 +199,7 @@ export default function Search() {
         </div>
 
       )}
+       </div>
 
     </div>
   );

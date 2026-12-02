@@ -7,15 +7,25 @@ import axios from "axios";
 function Register() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [cpf, setCpf] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  function formatCPF(value: string) {
+  return value
+    .replace(/\D/g, "")
+    .slice(0, 11)
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+}
+
 async function handleRegister() {
-  if (!name || !email || !password) {
-    alert("Preencha todos os campos.");
-    return;
-  }
+if (!name || !email || !password || !cpf) {
+  alert("Preencha todos os campos.");
+  return;
+}
 
   try {
     setLoading(true);
@@ -24,6 +34,7 @@ async function handleRegister() {
       name,
       email,
       password,
+      cpf,
     });
 
     const data = response.data;
@@ -95,6 +106,16 @@ async function handleRegister() {
             placeholder="Seu email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            className="bg-white/50 border border-white/30 rounded-2xl px-5 py-4 outline-none"
+          />
+
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="Seu CPF"
+            value={cpf}
+            onChange={(e) => setCpf(formatCPF(e.target.value))}
+            maxLength={14}
             className="bg-white/50 border border-white/30 rounded-2xl px-5 py-4 outline-none"
           />
 
