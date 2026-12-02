@@ -42,6 +42,12 @@ function Store() {
   const [store, setStore] = useState<StoreData | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [mercadoPagoConnected, setMercadoPagoConnected] =
+  useState<boolean | null>(null);
+
+  const [mercadoPagoStatusError, setMercadoPagoStatusError] =
+  useState(false);
+
 
 
 
@@ -83,6 +89,24 @@ useEffect(() => {
     fetchStore();
   }
 }, [slug, isDashboard]);
+
+    useEffect(() => {
+      if (!isDashboard) return;
+
+      const fetchMercadoPagoStatus = async () => {
+        try {
+          const response = await api.get("/payments/status");
+
+          setMercadoPagoConnected(response.data.connected);
+          setMercadoPagoStatusError(false);
+        } catch (error) {
+          console.error("Erro ao consultar status do Mercado Pago:", error);
+          setMercadoPagoStatusError(true);
+        }
+      };
+
+      fetchMercadoPagoStatus();
+    }, [isDashboard]);
 
 const storeUrl =
   typeof window !== "undefined" ? window.location.href : "";
@@ -360,24 +384,30 @@ const storeUrl =
           
         )}
 
-              {isDashboard && (
-        <button
-          onClick={handleConnectMercadoPago}
-          className="
-            px-6
-            py-3
-            rounded-xl
-            bg-[#009EE3]
-            text-white
-            font-semibold
-            hover:bg-[#0089C7]
-            transition
-          "
-        >
-          Conectar Mercado Pago
-        </button>
-      )}
-
+            {isDashboard && (
+      <>
+        {mercadoPagoConnected === true ? (
+          <span className="px-6 py-3 rounded-xl bg-green-100 text-green-700 font-semibold">
+            ✓ Mercado Pago conectado
+          </span>
+        ) : mercadoPagoConnected === false ? (
+          <button
+            onClick={handleConnectMercadoPago}
+            className="px-6 py-3 rounded-xl bg-[#009EE3] text-white font-semibold hover:bg-[#0089C7] transition"
+          >
+            Conectar Mercado Pago
+          </button>
+        ) : mercadoPagoStatusError ? (
+          <span className="px-6 py-3 rounded-xl bg-red-100 text-red-700 font-semibold">
+            Não foi possível verificar a conexão
+          </span>
+        ) : (
+          <span className="px-6 py-3 rounded-xl bg-gray-100 text-gray-600 font-semibold">
+            Verificando conexão...
+          </span>
+        )}
+      </>
+    )}
           </div>
 
         </div>
